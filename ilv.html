@@ -572,7 +572,6 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      white-space: nowrap;
       border-radius: 12px;
       background: #286966 !important;
     }
@@ -1230,20 +1229,6 @@
       return value == null || value === '' ? defaultEcoText : value;
     }
 
-    // Le titre est réglé sur une base A4 : il suit exactement la réduction
-    // physique de la feuille en A5 (148/210) et en A6 (105/210).
-    function formatScale(format) {
-      if (format === 'format-a5') return 148 / 210;
-      if (format === 'format-a6') return 105 / 210;
-      return 1;
-    }
-
-    function applyHeaderFontSize() {
-      const baseSize = parseFloat(headerFontSize.value) || 6.6;
-      const scaledSize = baseSize * formatScale(selectFormat.value);
-      dispHeader.style.fontSize = `${scaledSize}rem`;
-    }
-
     // Exposition prioritaire : les deux cases ne peuvent pas être vraies en même temps.
     function normalizeStatus(tab) {
       if (!tab) return;
@@ -1547,7 +1532,7 @@
       valHeaderFont.innerText = `${headerFontSize.value}rem`;
 
       dispHeaderBox.style.height = `${headerHeight.value}%`;
-      applyHeaderFontSize();
+      dispHeader.style.fontSize = `${headerFontSize.value}rem`;
 
       normalizeStatus(tab);
       chkExpo.checked = tab.isExpo;
@@ -1645,7 +1630,7 @@
         pageEl.innerHTML = `
           <div class="ilv-document ${tab.format}">
             <div class="ilv-header${tab.headerType === 'retour-client' ? ' header-retour-client' : ''}" style="height:${tab.headerHeight}%;">
-              <div class="ilv-header-title" style="font-size:${tab.headerFontSize * formatScale(tab.format)}rem;">${tab.header}</div>
+              <div class="ilv-header-title" style="font-size:${tab.headerFontSize}rem;">${tab.header}</div>
               <div class="ilv-header-caption">Produit retourné dans les 15 jours suivant l'achat.</div>
             </div>
             ${badgesHtml(tab)}
@@ -1785,7 +1770,6 @@
 
       selectFormat.addEventListener('change', (e) => {
         ilvDoc.className = `ilv-document ${e.target.value}`;
-        applyHeaderFontSize();
         saveToLocalStorage();
       });
 
@@ -1830,7 +1814,7 @@
 
       headerFontSize.addEventListener('input', (e) => {
         valHeaderFont.innerText = `${e.target.value}rem`;
-        applyHeaderFontSize();
+        dispHeader.style.fontSize = `${e.target.value}rem`;
         saveToLocalStorage();
       });
 
