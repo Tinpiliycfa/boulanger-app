@@ -546,6 +546,40 @@
       print-color-adjust: exact !important;
     }
 
+    .ilv-header.header-retour-client {
+      background: #2f7774 !important;
+      padding: 8px 20px;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .ilv-header-caption {
+      display: none;
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: #43a9a4 !important;
+      color: white !important;
+      font-size: 1.65rem;
+      font-weight: 500;
+      line-height: 1.15;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    .ilv-header.header-retour-client .ilv-header-title {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: #286966 !important;
+    }
+
+    .ilv-header.header-retour-client .ilv-header-caption {
+      display: block;
+    }
+
     .ilv-header-title {
       font-family: 'Poppins', 'Arial Black', sans-serif;
       font-size: 6.6rem;
@@ -789,6 +823,7 @@
 
     /* Adapteurs de taille selon le format */
     .ilv-document.format-a5 { font-size: 70%; }
+    .ilv-document.format-a5 .ilv-header-caption { font-size: 1.1rem; padding: 5px 8px; }
     .ilv-document.format-a5 .ilv-expo-banner,
     .ilv-document.format-a5 .ilv-unboxed-banner { font-size: 1rem; padding: 4px; }
     .ilv-document.format-a5 .ilv-product-title { font-size: 1rem; }
@@ -801,6 +836,7 @@
     .ilv-document.format-a5 .ilv-legal-footer { max-height: 75px; font-size: 0.42rem; }
 
     .ilv-document.format-a6 { font-size: 50%; }
+    .ilv-document.format-a6 .ilv-header-caption { font-size: 0.75rem; padding: 2px 6px; }
     .ilv-document.format-a6 .ilv-expo-banner,
     .ilv-document.format-a6 .ilv-unboxed-banner { font-size: 0.75rem; padding: 2px; }
     .ilv-document.format-a6 .ilv-product-title { font-size: 0.75rem; }
@@ -923,9 +959,16 @@
         </div>
       </div>
 
-      <!-- Ajustements de l'En-tête Orange (Par défaut 27% / 6.6rem) -->
+      <!-- Ajustements de l'en-tête (Par défaut 27% / 6.6rem) -->
       <div class="control-section">
-        <h3>En-Tête Orange</h3>
+        <h3>En-tête de la fiche</h3>
+        <div class="form-group">
+          <label for="select-header-type">Type d'en-tête</label>
+          <select id="select-header-type" class="form-control">
+            <option value="bon-plan">Bon Plan (orange)</option>
+            <option value="retour-client">Retour client (vert / bleu)</option>
+          </select>
+        </div>
         <div class="form-group">
           <label>Texte En-tête</label>
           <input type="text" id="input-header" class="form-control" value="Bons plans">
@@ -1086,6 +1129,7 @@
           
           <div class="ilv-header" id="disp-header-box">
             <div class="ilv-header-title" id="disp-header" contenteditable="true">Bons plans</div>
+            <div class="ilv-header-caption" id="disp-header-caption">Produit retourné dans les 15 jours suivant l'achat.</div>
           </div>
 
           <div class="ilv-expo-banner" id="disp-expo">MODÈLE D'EXPOSITION</div>
@@ -1172,6 +1216,7 @@
         id: 1,
         name: 'ILV 1',
         format: 'format-a4',
+        headerType: 'bon-plan',
         header: 'Bons plans',
         headerHeight: 27,
         headerFontSize: 6.6,
@@ -1219,6 +1264,7 @@
     const valY = document.getElementById('val-y');
 
     const inputHeader = document.getElementById('input-header');
+    const selectHeaderType = document.getElementById('select-header-type');
     const headerHeight = document.getElementById('header-height');
     const headerFontSize = document.getElementById('header-font-size');
     const valHeaderHeight = document.getElementById('val-header-height');
@@ -1344,6 +1390,7 @@
         id: nextTabId,
         name: `ILV ${nextTabId}`,
         format: 'format-a4',
+        headerType: 'bon-plan',
         header: 'Bons plans',
         headerHeight: 27,
         headerFontSize: 6.6,
@@ -1408,6 +1455,7 @@
       if (!tab) return;
 
       tab.format = selectFormat.value;
+      tab.headerType = selectHeaderType.value;
       tab.header = dispHeader.innerText;
       tab.headerHeight = parseInt(headerHeight.value);
       tab.headerFontSize = parseFloat(headerFontSize.value);
@@ -1440,6 +1488,9 @@
 
       selectFormat.value = tab.format || 'format-a4';
       ilvDoc.className = `ilv-document ${selectFormat.value}`;
+
+      selectHeaderType.value = tab.headerType || 'bon-plan';
+      dispHeaderBox.classList.toggle('header-retour-client', selectHeaderType.value === 'retour-client');
 
       inputHeader.value = tab.header !== undefined ? tab.header : 'Bons plans';
       headerHeight.value = tab.headerHeight !== undefined ? tab.headerHeight : 27;
@@ -1546,8 +1597,9 @@
         pageEl.className = 'print-page';
         pageEl.innerHTML = `
           <div class="ilv-document ${tab.format}">
-            <div class="ilv-header" style="height:${tab.headerHeight}%;">
+            <div class="ilv-header${tab.headerType === 'retour-client' ? ' header-retour-client' : ''}" style="height:${tab.headerHeight}%;">
               <div class="ilv-header-title" style="font-size:${tab.headerFontSize}rem;">${tab.header}</div>
+              <div class="ilv-header-caption">Produit retourné dans les 15 jours suivant l'achat.</div>
             </div>
             ${badgesHtml(tab)}
             <div class="ilv-body">
@@ -1686,6 +1738,17 @@
 
       selectFormat.addEventListener('change', (e) => {
         ilvDoc.className = `ilv-document ${e.target.value}`;
+        saveToLocalStorage();
+      });
+
+      selectHeaderType.addEventListener('change', () => {
+        const previousDefault = selectHeaderType.value === 'retour-client' ? 'Bons plans' : 'Retour client';
+        const nextDefault = selectHeaderType.value === 'retour-client' ? 'Retour client' : 'Bons plans';
+        if (inputHeader.value === previousDefault) {
+          inputHeader.value = nextDefault;
+          dispHeader.innerText = nextDefault;
+        }
+        dispHeaderBox.classList.toggle('header-retour-client', selectHeaderType.value === 'retour-client');
         saveToLocalStorage();
       });
 
