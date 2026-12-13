@@ -1728,7 +1728,35 @@
       dispInfPrice.innerText = `${Math.round(finalInfP)}€`;
     }
 
-    function printAllTabs() {
+    function waitForPrintImages() {
+      const images = Array.from(printContainer.querySelectorAll('img'));
+
+      return Promise.all(images.map(img => {
+        if (img.complete && img.naturalWidth > 0) {
+          return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+        }
+
+        return new Promise(resolve => {
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            resolve();
+          };
+
+          img.addEventListener('load', () => {
+            if (img.decode) img.decode().catch(() => {}).finally(finish);
+            else finish();
+          }, { once: true });
+          img.addEventListener('error', finish, { once: true });
+
+          // Empêche une image externe indisponible de bloquer toute l'impression.
+          setTimeout(finish, 5000);
+        });
+      }));
+    }
+
+    async function printAllTabs() {
       saveToLocalStorage();
       printContainer.innerHTML = '';
 
@@ -1756,7 +1784,7 @@
             <div class="ilv-body">
               <div class="ilv-main-content">
                 <div class="ilv-image-container">
-                  <img src="${tab.imgSrc}" style="transform: translate(${tab.posX}px, ${tab.posY}px) scale(${tab.zoom / 100});">
+                  <img src="${tab.imgSrc}" loading="eager" decoding="sync" style="transform: translate(${tab.posX}px, ${tab.posY}px) scale(${tab.zoom / 100});">
                 </div>
                 <div class="ilv-details-container">
                   <div class="ilv-product-title">${tab.title}</div>
@@ -1777,7 +1805,7 @@
                   <div class="ilv-infinity-price">${Math.round(finalInfP)}€</div>
                   <div class="ilv-infinity-right">
                     <div class="ilv-infinity-header">${tab.infHeader}</div>
-                    <img src="https://boulanger.scene7.com/is/image/Boulanger/Logo_Club_RVB_Cocarde_Infinity_RVB?fmt=png-alpha" class="ilv-infinity-logo-img">
+                    <img src="https://boulanger.scene7.com/is/image/Boulanger/Logo_Club_RVB_Cocarde_Infinity_RVB?fmt=png-alpha" loading="eager" decoding="sync" class="ilv-infinity-logo-img">
                   </div>
                 </div>
                 <div class="ilv-infinity-eco">${ecoText(tab.infEco)}</div>
@@ -1797,6 +1825,14 @@
           </div>
         `;
         printContainer.appendChild(pageEl);
+      });
+
+      await waitForPrintImages();
+
+      // Deux cycles de rendu garantissent que les dimensions et les images
+      // sont bien prises en compte par l'aperçu avant impression.
+      await new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
       });
 
       window.print();
