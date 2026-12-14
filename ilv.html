@@ -983,6 +983,19 @@
         box-shadow: none !important;
         margin: 0 auto !important;
       }
+
+      #print-container.print-precut-a4 .print-page:is(.print-format-a5, .print-format-a6) {
+        page: ilv-a4;
+        width: 210mm;
+        height: 297mm;
+        justify-content: flex-start;
+        align-items: flex-start;
+      }
+
+      #print-container.print-precut-a4 .print-page:is(.print-format-a5, .print-format-a6) .ilv-document {
+        flex: none;
+        margin: 0 !important;
+      }
     }
   </style>
 </head>
@@ -1041,6 +1054,12 @@
             <option value="format-a5">A5 (148 x 210 mm)</option>
             <option value="format-a6">A6 (105 x 148 mm)</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label for="print-precut-a4">
+            <input type="checkbox" id="print-precut-a4">
+            Papier prédécoupé : A5/A6 en haut à gauche sur A4
+          </label>
         </div>
         <div class="form-group">
           <label>Échelle d'Affichage (%)</label>
@@ -1759,6 +1778,7 @@
     async function printAllTabs() {
       saveToLocalStorage();
       printContainer.innerHTML = '';
+      printContainer.classList.toggle('print-precut-a4', document.getElementById('print-precut-a4').checked);
 
       tabs.forEach(tab => {
         const oldP = tab.oldPriceVal || 0;
