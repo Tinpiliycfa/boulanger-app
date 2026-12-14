@@ -166,6 +166,9 @@
       color: white;
       padding: 10px 20px;
       display: flex;
+      position: relative;
+      flex-wrap: wrap;
+      gap: 8px;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid #334155;
@@ -244,6 +247,9 @@
     .header-actions {
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+      align-items: stretch;
     }
 
     .btn-action-head {
@@ -263,6 +269,96 @@
     .btn-action-head:hover {
       background: #0284c7;
       color: white;
+    }
+
+    .pending-menu {
+      position: relative;
+    }
+
+    .pending-menu > summary {
+      height: 100%;
+      background: #7c3aed;
+      color: white;
+      list-style: none;
+    }
+
+    .pending-menu > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .pending-menu > summary:hover,
+    .pending-menu[open] > summary {
+      background: #6d28d9;
+    }
+
+    .pending-menu > summary::after {
+      content: "▾";
+      margin-left: 2px;
+    }
+
+    .pending-menu-panel {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 270px;
+      display: grid;
+      gap: 6px;
+      padding: 10px;
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+      background: white;
+      color: #1e293b;
+      box-shadow: 0 6px 20px #0003;
+    }
+
+    .pending-menu-panel .btn-secondary {
+      text-align: left;
+    }
+
+    .pending-menu-panel [data-pending-action="save"] {
+      color: #5b21b6;
+      background: #ede9fe;
+      border-color: #c4b5fd;
+    }
+
+    .pending-menu-panel [data-pending-action="resume"] {
+      color: #166534;
+      background: #dcfce7;
+      border-color: #86efac;
+    }
+
+    .pending-menu-panel [data-pending-action="clear"] {
+      color: #991b1b;
+      background: #fee2e2;
+      border-color: #fca5a5;
+    }
+
+    .pending-menu-panel button:hover:not(:disabled) {
+      filter: brightness(0.94);
+    }
+
+    .pending-menu-panel button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    #pending-work-status {
+      font-size: 0.78rem;
+      line-height: 1.4;
+      padding: 4px 2px 0;
+    }
+
+    @media (max-width: 850px) {
+      .pending-menu {
+        position: static;
+      }
+
+      .pending-menu-panel {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: 320px;
+      }
     }
 
     .btn-gallery {
@@ -1098,6 +1194,15 @@
         📂 Charger (.json)
       </button>
       <input type="file" id="input-project-file" accept=".json" style="display:none;" onchange="loadProjectJSON(event)">
+      <details class="pending-menu" id="pending-work">
+        <summary class="btn-action-head">Mise en attente</summary>
+        <div class="pending-menu-panel">
+          <button type="button" class="btn-secondary" data-pending-action="save">Mettre en attente</button>
+          <button type="button" class="btn-secondary" data-pending-action="resume">Reprendre le travail</button>
+          <button type="button" class="btn-secondary" data-pending-action="clear">Effacer le travail en attente</button>
+          <p role="status" id="pending-work-status">Vérification de la sauvegarde…</p>
+        </div>
+      </details>
       <button class="btn-print" type="button" onclick="printAllTabs()">
         <span>🖨️ Imprimer Tout</span>
       </button>
@@ -1115,16 +1220,6 @@
           <button class="btn-secondary" type="button" style="flex:1;" onclick="openGallery()">👁️ Galerie de toutes les ILV</button>
           <button class="btn-secondary" type="button" style="flex:1;" onclick="saveProjectJSON()">💾 Sauvegarder Projet</button>
         </div>
-      </div>
-
-      <div class="control-section" id="pending-work">
-        <h3>Travail en attente</h3>
-        <div class="btn-group">
-          <button type="button" class="btn-secondary" data-pending-action="save">Mettre en attente</button>
-          <button type="button" class="btn-secondary" data-pending-action="resume">Reprendre le travail</button>
-          <button type="button" class="btn-secondary" data-pending-action="clear">Effacer le travail en attente</button>
-        </div>
-        <p role="status" id="pending-work-status">Vérification de la sauvegarde…</p>
       </div>
 
       <!-- Format & Échelle -->
@@ -1657,7 +1752,9 @@
     }
 
     function setupPendingWork() {
-      const buttons = [...document.querySelectorAll('[data-pending-action]')];
+      const menu = document.getElementById('pending-work');
+      const summary = menu.querySelector('summary');
+      const buttons = [...menu.querySelectorAll('[data-pending-action]')];
       const status = document.getElementById('pending-work-status');
       const precut = document.getElementById('print-precut-a4');
       const describe = entry => {
@@ -1706,6 +1803,15 @@
       }
 
       buttons.forEach(button => button.addEventListener('click', () => run(button.dataset.pendingAction)));
+      document.addEventListener('click', event => {
+        if (menu.open && !menu.contains(event.target)) menu.open = false;
+      });
+      document.addEventListener('keydown', event => {
+        if (menu.open && event.key === 'Escape') {
+          menu.open = false;
+          summary.focus();
+        }
+      });
       run('check');
     }
 
