@@ -1160,6 +1160,14 @@
         align-items: flex-start;
       }
 
+      /* Le grand prédécoupage Boulanger mesure 3 cases de 42 mm sur
+         5 cases de 42 mm : 126 x 210 mm. Il est donc plus étroit qu'un
+         A5 ISO (148 x 210 mm), tout en conservant exactement sa hauteur. */
+      #print-container.print-precut-a4 .print-page.print-format-a5 .ilv-document {
+        width: 126mm !important;
+        height: 210mm !important;
+      }
+
       #print-container.print-precut-a4 .print-page.print-format-a6 {
         page: ilv-a4;
         width: 210mm;
@@ -1243,7 +1251,7 @@
         <div class="form-group">
           <label for="print-precut-a4">
             <input type="checkbox" id="print-precut-a4">
-            Papier prédécoupé Boulanger : A5/A6 sur feuille A4, en haut à gauche
+            Papier prédécoupé Boulanger : grand/A6 sur feuille A4, en haut à gauche
           </label>
         </div>
         <div class="form-group">
@@ -2097,7 +2105,8 @@
     async function printAllTabs() {
       saveToLocalStorage();
       printContainer.innerHTML = '';
-      printContainer.classList.toggle('print-precut-a4', document.getElementById('print-precut-a4').checked);
+      const precutMode = document.getElementById('print-precut-a4').checked;
+      printContainer.classList.toggle('print-precut-a4', precutMode);
 
       tabs.forEach(tab => {
         const oldP = tab.oldPriceVal || 0;
@@ -2116,7 +2125,7 @@
         pageEl.innerHTML = `
           <div class="ilv-document ${tab.format}">
             <div class="ilv-header${tab.headerType === 'retour-client' ? ' header-retour-client' : ''}" style="height:${tab.headerHeight}%;">
-              <div class="ilv-header-title" style="font-size:${tab.headerFontSize * formatScale(tab.format)}rem;">${tab.header}</div>
+              <div class="ilv-header-title" style="font-size:${tab.headerFontSize * formatScale(tab.format) * (precutMode && tab.format === 'format-a5' ? 126 / 148 : 1)}rem;">${tab.header}</div>
               <div class="ilv-header-caption">Produit retourné dans les 15 jours suivant l'achat.</div>
             </div>
             ${badgesHtml(tab)}
@@ -2497,3 +2506,5 @@
   </script>
 </body>
 </html>
+
+
