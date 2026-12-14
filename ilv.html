@@ -997,8 +997,7 @@
     .ilv-document.format-a6 .ilv-current-price { font-size: 2.7rem; }
     .ilv-document.format-a6 .ilv-infinity-price { font-size: 3.5rem; }
     .ilv-document.format-a6 .ilv-infinity-header { font-size: 0.55rem; }
-    .ilv-document.format-a6 .ilv-infinity-logo-img { max-height: 50px; }
-    .ilv-document.format-a6 .ilv-return-boxes { gap: 5px; margin-top: 5px; }
+    .ilv-document.format-a6 .ilv-infinity-logo-img { max-height: 50px; }    .ilv-document.format-a6 .ilv-return-boxes { gap: 5px; margin-top: 5px; }
     .ilv-document.format-a6 .ilv-return-box { border-radius: 6px; }
     .ilv-document.format-a6 .ilv-return-box-title { font-size: 0.5rem; padding: 3px 5px; }
     .ilv-document.format-a6 .ilv-return-box-content { min-height: 30px; font-size: 0.48rem; padding: 5px 6px; }
@@ -1153,7 +1152,15 @@
         margin: 0 auto !important;
       }
 
-      #print-container.print-precut-a4 .print-page:is(.print-format-a5, .print-format-a6) {
+      #print-container.print-precut-a4 .print-page.print-format-a5 {
+        page: ilv-a4;
+        width: 210mm;
+        height: 297mm;
+        justify-content: flex-start;
+        align-items: flex-start;
+      }
+
+      #print-container.print-precut-a4 .print-page.print-format-a6 {
         page: ilv-a4;
         width: 210mm;
         height: 297mm;
@@ -1236,7 +1243,7 @@
         <div class="form-group">
           <label for="print-precut-a4">
             <input type="checkbox" id="print-precut-a4">
-            Papier prédécoupé : A5/A6 en haut à gauche sur A4
+            Papier prédécoupé Boulanger : A5/A6 sur feuille A4, en haut à gauche
           </label>
         </div>
         <div class="form-group">
@@ -1997,8 +2004,7 @@
       calcValInf.value = tab.valInf !== undefined ? tab.valInf : 600;
 
       ctrlEcoSmall.value = ecoText(tab.ecoSmall);
-      ctrlEcoMed.value = ecoText(tab.ecoMed);
-      ctrlInfHeader.value = tab.infHeader || '';
+      ctrlEcoMed.value = ecoText(tab.ecoMed);      ctrlInfHeader.value = tab.infHeader || '';
       ctrlInfEco.value = ecoText(tab.infEco);
       ctrlReturnComments.value = tab.returnComments || '';
       ctrlReturnWarranty.value = tab.returnWarranty !== undefined ? tab.returnWarranty : '2 ans*';
