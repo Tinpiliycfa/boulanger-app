@@ -908,6 +908,79 @@
     .ilv-document.format-a6 .ilv-return-box-content { min-height: 30px; font-size: 0.48rem; padding: 5px 6px; }
     .ilv-document.format-a6 .ilv-legal-footer { max-height: 50px; font-size: 0.3rem; }
 
+    /* En A6 Retour client, l'offre et les cases du bas ont leur propre espace. */
+    .ilv-document.format-a6 .ilv-header.header-retour-client {
+      flex-shrink: 0;
+      max-height: 24%;
+      padding: 6px 12px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto auto auto;
+      min-height: 0;
+      gap: 5px;
+      padding: 7px 14px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-main-content {
+      height: auto;
+      min-height: 0;
+      gap: 8px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-details-container {
+      min-width: 0;
+      gap: 3px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-product-title {
+      font-size: 0.7rem;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body :is(
+      .ilv-product-title, .ilv-product-ref, .ilv-old-price-container, .ilv-current-price
+    ) {
+      margin-bottom: 0;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body :is(
+      .ilv-eco-tax-small, .ilv-eco-tax-medium, .ilv-infinity-eco
+    ) {
+      font-size: 0.6rem;
+      line-height: 1.15;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-infinity-box {
+      width: 85%;
+      margin: 0 auto;
+      padding: 6px 9px;
+      border-width: 2px !important;
+      border-radius: 12px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-infinity-price {
+      font-size: 2.8rem;
+      letter-spacing: -1px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-infinity-logo-img {
+      max-height: 29px;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body :is(
+      .ilv-infinity-header, .ilv-infinity-eco, .ilv-return-boxes, .ilv-legal-footer
+    ) {
+      margin: 0;
+    }
+
+    .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-legal-footer {
+      font-size: 0.38rem;
+      max-height: none;
+    }
+
     /* Zone réservée aux copies imprimables (Multi-ILV) */
     #print-container {
       display: none;
