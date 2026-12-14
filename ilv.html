@@ -1135,8 +1135,16 @@
           <input type="text" id="ctrl-title" class="form-control">
         </div>
         <div class="form-group">
-          <label>Référence / Code</label>
+          <label for="ctrl-ref">Référence / Code</label>
           <input type="text" id="ctrl-ref" class="form-control">
+          <button type="button" class="btn-secondary" id="open-boulanger-product">Ouvrir sur Boulanger.com</button>
+          <details>
+            <summary>Installer le favori d’import</summary>
+            <p>Glisse le lien vers la barre de favoris de ton navigateur.</p>
+            <a id="boulanger-import-bookmark" href="#">Importer dans mon ILV</a>
+            <p>Ouvre ensuite le produit avec le bouton ci-dessus, puis clique sur le favori depuis la page Boulanger.</p>
+          </details>
+          <p id="boulanger-import-status" role="status"></p>
         </div>
         <div class="form-group">
           <label>Ancien Prix Initial (€)</label>
@@ -1807,7 +1815,7 @@
                   <img src="${tab.imgSrc}" loading="eager" decoding="sync" style="transform: translate(${tab.posX}px, ${tab.posY}px) scale(${tab.zoom / 100});">
                 </div>
                 <div class="ilv-details-container">
-                  <div class="ilv-product-title">${tab.title}</div>
+                  <div class="ilv-product-title">${String(tab.title ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</div>
                   <div class="ilv-product-ref">${tab.ref}</div>
                   <div class="ilv-old-price-container">
                     <div class="ilv-old-price-wrapper">
@@ -2070,7 +2078,128 @@
       dispImg.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
     }
 
-    window.onload = init;
+    // Exécutée dans l’onglet du produit public par le favori.
+    function sendBoulangerProduct(ilvOrigin) {
+      const ref = location.pathname.match(/^\/ref\/(\d{7})\/?$/)?.[1];
+      if (!['www.boulanger.com', 'boulanger.com'].includes(location.hostname) || !ref ||
+          !window.opener || window.opener.closed) {
+        alert('Ouvre la fiche produit avec « Ouvrir sur Boulanger.com » dans ton outil ILV.');
+        return;
+      }
+      let product;
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+        try {
+          const item = JSON.parse(script.textContent);
+          if (item?.['@type'] !== 'Product') continue;
+          product = item;
+          break;
+        } catch {
+          // Une balise non valide ne bloque pas la recherche.
+        }
+      }
+      if (!product?.name) {
+        alert('Fiche produit indisponible. Tu peux renseigner ton ILV à la main.');
+        return;
+      }
+      const ecoText = document.querySelector('button.price__tax-button')?.parentElement?.textContent || '';
+      const eco = ecoText.match(/dont\s+([\d.,\s]+)\s*€/i)?.[1]?.replace(/\s/g, '').replace(',', '.');
+      window.opener.postMessage({
+        type: 'boulanger-ilv-product',
+        ref,
+        title: product.name,
+        price: product.offers?.priceCurrency === 'EUR' ? product.offers.price : null,
+        eco,
+        photo: document.querySelector('meta[property="og:image"]')?.content
+      }, ilvOrigin);
+    }
+
+    function setupBoulangerImport() {
+      const bookmark = document.getElementById('boulanger-import-bookmark');
+      const status = document.getElementById('boulanger-import-status');
+      let pending;
+      const currentRef = () => ctrlRef.value.replace(/^\s*réf\.?\s*/i, '').replace(/\s/g, '');
+      const amount = value => /^\d{1,7}(?:\.\d{1,2})?$/.test(String(value)) ? Number(value) : null;
+
+      bookmark.href = 'javascript:' + encodeURIComponent(
+        '(' + sendBoulangerProduct.toString() + ')(' + JSON.stringify(location.origin) + ')'
+      );
+      bookmark.addEventListener('click', event => {
+        event.preventDefault();
+        status.textContent = 'Glisse ce lien vers la barre de favoris pour l’installer.';
+      });
+
+      function openProduct() {
+        const ref = currentRef();
+        if (!/^\d{7}$/.test(ref)) {
+          status.textContent = 'Saisis une référence Boulanger de 7 chiffres.';
+          return;
+        }
+        saveToLocalStorage();
+        const productWindow = window.open('https://www.boulanger.com/ref/' + ref, '_blank');
+        pending = productWindow ? { productWindow, ref, tabId: activeTabId } : null;
+        status.textContent = pending
+          ? 'Clique sur « Importer dans mon ILV » depuis la page produit, puis reviens ici.'
+          : 'Autorise l’ouverture de l’onglet Boulanger dans ton navigateur.';
+      }
+
+      document.getElementById('open-boulanger-product').addEventListener('click', openProduct);
+      ctrlRef.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.repeat) {
+          event.preventDefault();
+          openProduct();
+        }
+      });
+
+      window.addEventListener('message', event => {
+        if (!pending || event.source !== pending.productWindow ||
+            !['https://www.boulanger.com', 'https://boulanger.com'].includes(event.origin)) return;
+        const data = event.data;
+        if (data?.type !== 'boulanger-ilv-product' || data.ref !== pending.ref) return;
+        if (activeTabId !== pending.tabId || currentRef() !== pending.ref) {
+          status.textContent = 'La fiche active a changé. Rouvre le produit depuis la bonne fiche.';
+          pending = null;
+          return;
+        }
+        if (typeof data.title !== 'string' || !data.title.trim()) return;
+
+        const fields = ['nom', 'référence'];
+        dispTitle.innerText = ctrlTitle.value = data.title.trim().slice(0, 250);
+        dispRef.innerText = ctrlRef.value = data.ref;
+        const price = amount(data.price);
+        if (price > 0) {
+          calcOldPrice.value = price;
+          fields.push('prix web');
+        }
+        const eco = amount(data.eco);
+        if (eco !== null) {
+          const label = "Dont " + eco.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + " € d’éco-participation";
+          dispEcoSmall.innerText = ctrlEcoSmall.value = label;
+          dispEcoMed.innerText = ctrlEcoMed.value = label;
+          dispInfEco.innerText = ctrlInfEco.value = label;
+          fields.push('éco-participation');
+        }
+        if (typeof data.photo === 'string' &&
+            /^https:\/\/boulanger\.scene7\.com\/is\/image\/Boulanger\/[\w./?=%&,+$-]+$/.test(data.photo)) {
+          dispImg.src = data.photo;
+          imgZoom.value = 100;
+          imgX.value = imgY.value = 0;
+          valZoom.innerText = '100%';
+          valX.innerText = valY.innerText = '0px';
+          updateImageTransform();
+          fields.push('photo');
+        }
+        updateCalculations();
+        saveToLocalStorage();
+        pending = null;
+        status.textContent = 'Importé : ' + fields.join(', ') + '. Vérifie les prix de vente et Infinity.';
+        window.focus();
+      });
+    }
+
+    window.onload = () => {
+      init();
+      setupBoulangerImport();
+    };
   </script>
 </body>
 </html>
