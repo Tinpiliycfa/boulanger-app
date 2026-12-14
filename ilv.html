@@ -1117,6 +1117,16 @@
         </div>
       </div>
 
+      <div class="control-section" id="pending-work">
+        <h3>Travail en attente</h3>
+        <div class="btn-group">
+          <button type="button" class="btn-secondary" data-pending-action="save">Mettre en attente</button>
+          <button type="button" class="btn-secondary" data-pending-action="resume">Reprendre le travail</button>
+          <button type="button" class="btn-secondary" data-pending-action="clear">Effacer le travail en attente</button>
+        </div>
+        <p role="status" id="pending-work-status">Vérification de la sauvegarde…</p>
+      </div>
+
       <!-- Format & Échelle -->
       <div class="control-section">
         <h3>Format & Échelle</h3>
@@ -1571,16 +1581,132 @@
       setupClipboardAndDrag();
     }
 
-    function persistProject() {
+    function currentProject() {
       tabs.forEach(normalizeStatus);
-      const projectData = {
+      return {
         version: PROJECT_VERSION,
         activeTabId: activeTabId,
         nextTabId: nextTabId,
         tabs: tabs
       };
+    }
+
+    function persistProject() {
+      const projectData = currentProject();
       localStorage.setItem('boulanger_ilv_project', JSON.stringify(projectData));
       return projectData;
+    }
+
+    function restoreProject(project) {
+      if (!Array.isArray(project?.tabs) || !project.tabs.length) {
+        throw new Error('Projet vide ou invalide.');
+      }
+      const restoredTabs = project.tabs;
+      restoredTabs.forEach(normalizeStatus);
+      const restored = {
+        version: PROJECT_VERSION,
+        tabs: restoredTabs,
+        activeTabId: restoredTabs.some(tab => tab.id === project.activeTabId)
+          ? project.activeTabId : restoredTabs[0].id,
+        nextTabId: project.nextTabId || Math.max(...restoredTabs.map(tab => tab.id)) + 1
+      };
+      localStorage.setItem('boulanger_ilv_project', JSON.stringify(restored));
+      ({ tabs, activeTabId, nextTabId } = restored);
+      renderTabs();
+      loadTabData(activeTabId);
+    }
+
+    function openPendingWorkDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('boulanger-ilv-pending-work', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('projects');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function pendingWorkTransaction(action, snapshot) {
+      const db = await openPendingWorkDatabase();
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = db.transaction('projects', action === 'read' ? 'readonly' : 'readwrite');
+          transaction.onabort = () => reject(transaction.error || new Error('Sauvegarde interrompue.'));
+          const store = transaction.objectStore('projects');
+          const key = 'pending';
+          let result;
+          const request = store.get(key);
+          request.onsuccess = () => {
+            const previous = request.result;
+            result = previous;
+            if (action === 'save' && previous?.savedAt !== snapshot.previousDate) {
+              result = null;
+            } else if (action === 'save') {
+              const { previousDate, ...record } = snapshot;
+              store.put(record, key);
+              result = record;
+            } else if (action === 'clear' && previous?.savedAt === snapshot.previousDate) {
+              store.delete(key);
+              result = null;
+            }
+          };
+          transaction.oncomplete = () => resolve(result);
+        });
+      } finally {
+        db.close();
+      }
+    }
+
+    function setupPendingWork() {
+      const buttons = [...document.querySelectorAll('[data-pending-action]')];
+      const status = document.getElementById('pending-work-status');
+      const precut = document.getElementById('print-precut-a4');
+      const describe = entry => {
+        const count = entry.project.tabs.length;
+        const date = new Date(entry.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+        return count + (count === 1 ? ' fiche' : ' fiches') + ' en attente depuis le ' + date + '.';
+      };
+
+      async function run(action) {
+        buttons.forEach(button => button.disabled = true);
+        try {
+          const entry = await pendingWorkTransaction('read');
+          status.textContent = entry ? describe(entry) : 'Aucun travail en attente.';
+          if (action === 'save') {
+            if (entry && !window.confirm('Remplacer le travail déjà en attente par les fiches actuellement ouvertes ?')) return;
+            saveCurrentTabData();
+            const saved = await pendingWorkTransaction('save', {
+              project: structuredClone(currentProject()),
+              savedAt: new Date().toISOString(),
+              previousDate: entry?.savedAt,
+              precut: precut.checked
+            });
+            status.textContent = saved
+              ? describe(saved) + ' Tu peux fermer l’outil.'
+              : 'La sauvegarde a changé dans un autre onglet. Réessaie.';
+          } else if (action === 'resume' && entry) {
+            saveCurrentTabData();
+            const alreadyOpen = JSON.stringify(currentProject()) === JSON.stringify(entry.project);
+            if (!alreadyOpen && !window.confirm('Reprendre les fiches en attente à la place des fiches ouvertes ?')) return;
+            restoreProject(entry.project);
+            precut.checked = entry.precut === true;
+            status.textContent = 'Travail repris. La sauvegarde reste disponible.';
+          } else if (action === 'clear' && entry) {
+            if (!window.confirm('Effacer la sauvegarde en attente ? Les fiches actuellement ouvertes resteront à l’écran.')) return;
+            const remaining = await pendingWorkTransaction('clear', { previousDate: entry.savedAt });
+            status.textContent = remaining
+              ? 'La sauvegarde a changé dans un autre onglet. Réessaie.'
+              : 'Travail en attente effacé.';
+          }
+        } catch (error) {
+          console.error(error);
+          status.textContent = 'Impossible de terminer cette action. Garde la page ouverte et utilise Sauvegarder Projet (.json) si nécessaire.';
+        } finally {
+          buttons.forEach(button => button.disabled = false);
+        }
+      }
+
+      buttons.forEach(button => button.addEventListener('click', () => run(button.dataset.pendingAction)));
+      run('check');
     }
 
     function saveToLocalStorage() {
@@ -1958,26 +2084,8 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const projectData = JSON.parse(e.target.result);
-          if (projectData.tabs && Array.isArray(projectData.tabs) && projectData.tabs.length > 0) {
-            tabs = projectData.tabs;
-            activeTabId = projectData.activeTabId || tabs[0].id;
-            
-            if (!tabs.some(t => t.id === activeTabId)) {
-              activeTabId = tabs[0].id;
-            }
-
-            nextTabId = projectData.nextTabId || (Math.max(...tabs.map(t => t.id)) + 1);
-
-            // 1.0 et 1.1 : les montants d'éco-participation du fichier sont conservés tels quels.
-            persistProject();
-
-            renderTabs();
-            loadTabData(activeTabId);
-            alert("Projet ILV chargé avec succès !");
-          } else {
-            alert("Fichier JSON invalide ou vide.");
-          }
+          restoreProject(JSON.parse(e.target.result));
+          alert("Projet ILV chargé avec succès !");
         } catch (err) {
           alert("Erreur lors de la lecture du fichier JSON.");
         }
@@ -2272,6 +2380,7 @@
     window.onload = () => {
       init();
       setupBoulangerImport();
+      setupPendingWork();
     };
   </script>
 </body>
