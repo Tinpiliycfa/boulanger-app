@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <!-- APP_BUILD : garder identique dans ilv.html, test1.html, index.html et version.json -->
   <script>
-    window.APP_BUILD = "20261118-4";
+    window.APP_BUILD = "20261214-6";
     (function () {
       var BUILD = window.APP_BUILD;
       var HOST = "musti75.github.io";
@@ -1250,8 +1250,8 @@
         </div>
         <div class="form-group">
           <label for="print-precut-a4">
-            <input type="checkbox" id="print-precut-a4">
-            Papier prédécoupé Boulanger : grand/A6 sur feuille A4, en haut à gauche
+            <input type="checkbox" id="print-precut-a4" checked disabled>
+            Automatique — Grand 126 × 210 mm / A6 sur feuille A4, en haut à gauche
           </label>
         </div>
         <div class="form-group">
@@ -1790,7 +1790,7 @@
               project: structuredClone(currentProject()),
               savedAt: new Date().toISOString(),
               previousDate: entry?.savedAt,
-              precut: precut.checked
+              precut: true
             });
             status.textContent = saved
               ? describe(saved) + ' Tu peux fermer l’outil.'
@@ -1800,7 +1800,7 @@
             const alreadyOpen = JSON.stringify(currentProject()) === JSON.stringify(entry.project);
             if (!alreadyOpen && !window.confirm('Reprendre les fiches en attente à la place des fiches ouvertes ?')) return;
             restoreProject(entry.project);
-            precut.checked = entry.precut === true;
+            precut.checked = true;
             status.textContent = 'Travail repris. La sauvegarde reste disponible.';
           } else if (action === 'clear' && entry) {
             if (!window.confirm('Effacer la sauvegarde en attente ? Les fiches actuellement ouvertes resteront à l’écran.')) return;
@@ -2105,8 +2105,11 @@
     async function printAllTabs() {
       saveToLocalStorage();
       printContainer.innerHTML = '';
-      const precutMode = document.getElementById('print-precut-a4').checked;
-      printContainer.classList.toggle('print-precut-a4', precutMode);
+      // Les formats Grand/A5 et A6 utilisent toujours la feuille prédécoupée
+      // Boulanger A4. Le réglage est automatique pour éviter qu'une case
+      // oubliée réactive accidentellement le véritable A5 ISO de 148 mm.
+      const precutMode = true;
+      printContainer.classList.add('print-precut-a4');
 
       tabs.forEach(tab => {
         const oldP = tab.oldPriceVal || 0;
@@ -2506,5 +2509,4 @@
   </script>
 </body>
 </html>
-
 
