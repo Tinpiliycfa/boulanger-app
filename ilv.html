@@ -2566,12 +2566,17 @@
       }
       const ecoText = document.querySelector('button.price__tax-button')?.parentElement?.textContent || '';
       const eco = ecoText.match(/dont\s+([\d.,\s]+)\s*€/i)?.[1]?.replace(/\s/g, '').replace(',', '.');
+      const productImages = Array.isArray(product.image) ? product.image : [product.image];
+      const photos = productImages.flatMap(image => {
+        return typeof image === 'string' ? [image] : [image?.contentUrl, image?.url];
+      }).filter(image => typeof image === 'string');
       window.opener.postMessage({
         type: 'boulanger-ilv-product',
         ref,
         title: product.name,
         price: product.offers?.priceCurrency === 'EUR' ? product.offers.price : null,
         eco,
+        photos,
         photo: document.querySelector('meta[property="og:image"]')?.content
       }, ilvOrigin);
     }
@@ -2641,9 +2646,11 @@
           dispInfEco.innerText = ctrlInfEco.value = label;
           fields.push('éco-participation');
         }
-        if (typeof data.photo === 'string' &&
-            /^https:\/\/boulanger\.scene7\.com\/is\/image\/Boulanger\/[\w./?=%&,+$-]+$/.test(data.photo)) {
-          dispImg.src = data.photo;
+        const productPhotos = Array.isArray(data.photos) ? data.photos : [];
+        const photo = [...productPhotos, data.photo].find(url => typeof url === 'string' &&
+          /^https:\/\/boulanger\.scene7\.com\/is\/image\/Boulanger\/[\w./?=%&,+$-]+$/.test(url));
+        if (photo) {
+          dispImg.src = photo;
           imgZoom.value = 100;
           imgX.value = imgY.value = 0;
           valZoom.innerText = '100%';
@@ -2654,7 +2661,8 @@
         updateCalculations();
         saveToLocalStorage();
         pending = null;
-        status.textContent = 'Importé : ' + fields.join(', ') + '. Vérifie les prix de vente et Infinity.';
+        status.textContent = 'Importé : ' + fields.join(', ') + '. ' +
+          (photo ? '' : 'Photo non récupérée. ') + 'Vérifie les prix de vente et Infinity.';
         window.focus();
       });
     }
