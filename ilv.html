@@ -19,6 +19,12 @@
       var SW_UP = "ilv_sw_upgraded";
       var pendingRemote = "";
 
+      var currentUrl = new URL(location.href);
+      if (currentUrl.searchParams.has("v")) {
+        currentUrl.searchParams.delete("v");
+        history.replaceState(history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
+      }
+
       window.appPageUrl = function (page, params) {
         var url = new URL(page, location.href);
         url.search = "";
@@ -28,7 +34,7 @@
             if (params[key] != null && params[key] !== "") url.searchParams.set(key, String(params[key]));
           });
         }
-        url.searchParams.set("v", BUILD);
+        if (!url.pathname.endsWith("/ilv.html")) url.searchParams.set("v", BUILD);
         return url.pathname + url.search;
       };
 
@@ -54,9 +60,7 @@
       function replaceWithVersion(version) {
         if (!version || version === BUILD || storageGet(ATTEMPT) === version) return;
         storageSet(ATTEMPT, version);
-        var url = new URL(location.href);
-        url.searchParams.set("v", version);
-        location.replace(url.pathname + url.search + url.hash);
+        location.reload();
       }
       function readVersion(data) {
         if (!data) return "";
@@ -184,12 +188,23 @@
       color: #e55300;
     }
 
+    .header-tabs {
+      flex: 0 0 100%;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid #334155;
+      padding-top: 8px;
+    }
+
     .tabs-container {
+      flex: 1;
+      min-width: 0;
       display: flex;
       align-items: center;
       gap: 6px;
       overflow-x: auto;
-      max-width: 40%;
       padding-bottom: 2px;
     }
 
@@ -230,6 +245,8 @@
     }
 
     .btn-add-tab {
+      flex: none;
+      white-space: nowrap;
       background: #334155;
       color: white;
       border: 1px solid #475569;
@@ -249,6 +266,7 @@
       gap: 8px;
       flex-wrap: wrap;
       min-width: 0;
+      margin-left: auto;
       align-items: stretch;
     }
 
@@ -399,6 +417,14 @@
       background: #16a34a;
     }
 
+    .btn-print-landscape {
+      background: #0f766e;
+    }
+
+    .btn-print-landscape:hover {
+      background: #115e59;
+    }
+
     /* Layout principal */
     .app-container {
       display: flex;
@@ -452,6 +478,12 @@
       font-weight: 600;
       color: #334155;
       margin-bottom: 4px;
+    }
+
+    .form-group small {
+      display: block;
+      font-size: 0.75rem;
+      color: #475569;
     }
 
     .form-control {
@@ -1217,10 +1249,6 @@
       <span>🏷️ Éditeur d'ILV Boulanger</span>
     </div>
 
-    <!-- Gestionnaires d'onglets -->
-    <div class="tabs-container" id="tabs-list"></div>
-    <button class="btn-add-tab" id="add-tab-btn" type="button" title="Ajouter une nouvelle affiche">+ Nouveau</button>
-
     <div class="header-actions">
       <button class="btn-action-head btn-tuto" type="button" onclick="openTuto()">
         📖 Tutoriel / Aide
@@ -1247,6 +1275,14 @@
       <button class="btn-print" type="button" onclick="printAllTabs()">
         <span>🖨️ Imprimer Tout</span>
       </button>
+      <button class="btn-print btn-print-landscape" type="button" onclick="printAllTabs({ pairA5: true })">
+        <span>🖨️ Imprimer 2 A5 sur A4 paysage</span>
+      </button>
+    </div>
+
+    <div class="header-tabs">
+      <div class="tabs-container" id="tabs-list"></div>
+      <button class="btn-add-tab" id="add-tab-btn" type="button" title="Ajouter une nouvelle affiche">+ Nouveau</button>
     </div>
   </header>
 
@@ -1276,12 +1312,10 @@
         </div>
         <div class="form-group">
           <label for="print-precut-a4">
-            <input type="checkbox" id="print-precut-a4" checked disabled>
-            Automatique — Grand 131 × 210 mm / A6 sur feuille A4, en haut à gauche
+            <input type="checkbox" id="print-precut-a4" aria-describedby="print-precut-help" checked>
+            Papier prédécoupé Boulanger
           </label>
-        </div>
-        <div class="form-group">
-          <button class="btn-secondary" type="button" onclick="printAllTabs({ pairA5: true })">🖨️ Imprimer 2 A5 sur A4 paysage</button>
+          <small id="print-precut-help">Grand 131 × 210 mm ou A6 en haut à gauche d’une feuille A4.</small>
         </div>
         <div class="form-group">
           <label>Échelle d'Affichage (%)</label>
@@ -1632,6 +1666,7 @@
     const printContainer = document.getElementById('print-container');
 
     const selectFormat = document.getElementById('select-format');
+    const printPrecut = document.getElementById('print-precut-a4');
     const inputScale = document.getElementById('input-scale');
     const valScale = document.getElementById('val-scale');
     
@@ -1704,6 +1739,7 @@
             tabs.forEach(normalizeStatus);
             nextTabId = parsed.nextTabId || (Math.max(...tabs.map(t => t.id)) + 1);
             activeTabId = parsed.activeTabId || tabs[0].id;
+            printPrecut.checked = parsed.precut !== false;
           }
         } catch(e) {
           console.error("Erreur de lecture du localStorage", e);
@@ -1726,7 +1762,8 @@
         version: PROJECT_VERSION,
         activeTabId: activeTabId,
         nextTabId: nextTabId,
-        tabs: tabs
+        tabs: tabs,
+        precut: printPrecut.checked
       };
     }
 
@@ -1747,10 +1784,12 @@
         tabs: restoredTabs,
         activeTabId: restoredTabs.some(tab => tab.id === project.activeTabId)
           ? project.activeTabId : restoredTabs[0].id,
-        nextTabId: project.nextTabId || Math.max(...restoredTabs.map(tab => tab.id)) + 1
+        nextTabId: project.nextTabId || Math.max(...restoredTabs.map(tab => tab.id)) + 1,
+        precut: project.precut !== false
       };
       localStorage.setItem('boulanger_ilv_project', JSON.stringify(restored));
       ({ tabs, activeTabId, nextTabId } = restored);
+      printPrecut.checked = restored.precut;
       renderTabs();
       loadTabData(activeTabId);
     }
@@ -1800,7 +1839,6 @@
       const summary = menu.querySelector('summary');
       const buttons = [...menu.querySelectorAll('[data-pending-action]')];
       const status = document.getElementById('pending-work-status');
-      const precut = document.getElementById('print-precut-a4');
       const describe = entry => {
         const count = entry.project.tabs.length;
         const date = new Date(entry.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
@@ -1818,8 +1856,7 @@
             const saved = await pendingWorkTransaction('save', {
               project: structuredClone(currentProject()),
               savedAt: new Date().toISOString(),
-              previousDate: entry?.savedAt,
-              precut: true
+              previousDate: entry?.savedAt
             });
             status.textContent = saved
               ? describe(saved) + ' Tu peux fermer l’outil.'
@@ -1829,7 +1866,6 @@
             const alreadyOpen = JSON.stringify(currentProject()) === JSON.stringify(entry.project);
             if (!alreadyOpen && !window.confirm('Reprendre les fiches en attente à la place des fiches ouvertes ?')) return;
             restoreProject(entry.project);
-            precut.checked = true;
             status.textContent = 'Travail repris. La sauvegarde reste disponible.';
           } else if (action === 'clear' && entry) {
             if (!window.confirm('Effacer la sauvegarde en attente ? Les fiches actuellement ouvertes resteront à l’écran.')) return;
@@ -1886,6 +1922,7 @@
         tabEl.addEventListener('click', () => switchTab(tab.id));
         tabsListEl.appendChild(tabEl);
       });
+      tabsListEl.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
     function switchTab(id) {
@@ -2140,7 +2177,8 @@
       }
 
       printContainer.replaceChildren();
-      printContainer.classList.toggle('print-precut-a4', !pairA5);
+      const usePrecut = printPrecut.checked && !pairA5;
+      printContainer.classList.toggle('print-precut-a4', usePrecut);
       let sheet;
 
       printTabs.forEach((tab, index) => {
@@ -2160,7 +2198,7 @@
           sheet.className = pairA5 ? 'print-page print-a5-pair' : `print-page print-${tab.format || 'format-a4'}`;
           printContainer.appendChild(sheet);
         }
-        const headerScale = formatScale(tab.format) * (!pairA5 && tab.format === 'format-a5' ? 131 / 148 : 1);
+        const headerScale = formatScale(tab.format) * (usePrecut && tab.format === 'format-a5' ? 131 / 148 : 1);
         sheet.insertAdjacentHTML('beforeend', `
           <div class="ilv-document ${tab.format}">
             <div class="ilv-header${tab.headerType === 'retour-client' ? ' header-retour-client' : ''}" style="height:${tab.headerHeight}%;">
@@ -2300,6 +2338,7 @@
 
     function setupEventListeners() {
       addTabBtn.addEventListener('click', (e) => addTab(e));
+      printPrecut.addEventListener('change', saveToLocalStorage);
 
       selectFormat.addEventListener('change', (e) => {
         ilvDoc.className = `ilv-document ${e.target.value}`;

@@ -27,7 +27,7 @@
             if (params[key] != null && params[key] !== "") url.searchParams.set(key, String(params[key]));
           });
         }
-        url.searchParams.set("v", BUILD);
+        if (!url.pathname.endsWith("/ilv.html")) url.searchParams.set("v", BUILD);
         return url.pathname + url.search;
       };
 
