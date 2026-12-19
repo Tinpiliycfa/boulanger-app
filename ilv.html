@@ -1237,9 +1237,9 @@
         align-items: flex-start;
       }
 
-      /* Grand prédécoupé Boulanger : largeur ajustée de 5 mm. */
+      /* Dimensions mesurées du grand prédécoupé Boulanger. */
       #print-container.print-precut-a4 .print-page.print-format-a5 .ilv-document {
-        width: 131mm !important;
+        width: 150mm !important;
         height: 210mm !important;
       }
 
@@ -1356,7 +1356,7 @@
             <input type="checkbox" id="print-precut-a4" aria-describedby="print-precut-help" checked>
             Papier prédécoupé Boulanger
           </label>
-          <small id="print-precut-help">Grand 131 × 210 mm ou A6 en haut à gauche d’une feuille A4.</small>
+          <small id="print-precut-help">A5 Boulanger 150 × 210 mm ou A6 en haut à gauche d’une feuille A4.</small>
         </div>
         <div class="form-group">
           <label>Échelle d'Affichage (%)</label>
@@ -2261,7 +2261,7 @@
           sheet.className = pairA5 ? 'print-page print-a5-pair' : `print-page print-${tab.format || 'format-a4'}`;
           printContainer.appendChild(sheet);
         }
-        const headerScale = formatScale(tab.format) * (usePrecut && tab.format === 'format-a5' ? 131 / 148 : 1);
+        const headerScale = usePrecut && tab.format === 'format-a5' ? 150 / 210 : formatScale(tab.format);
         sheet.insertAdjacentHTML('beforeend', `
           <div class="ilv-document ${tab.format}">
             <div class="ilv-header${tab.headerType === 'retour-client' ? ' header-retour-client' : ''}" style="height:${tab.headerHeight}%;">
