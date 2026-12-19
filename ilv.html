@@ -995,9 +995,17 @@
     .ilv-document.format-a6 .ilv-product-ref { font-size: 0.65rem; }
     .ilv-document.format-a6 .ilv-old-price { font-size: 1.6rem; }
     .ilv-document.format-a6 .ilv-current-price { font-size: 2.7rem; }
-    .ilv-document.format-a6 .ilv-infinity-price { font-size: 3.5rem; }
+    .ilv-document.format-a6 .ilv-infinity-box {
+      width: 76%;
+      padding: 12px 16px 9px;
+      border-width: 3px !important;
+      border-radius: 17px;
+    }
+    .ilv-document.format-a6 .ilv-infinity-price { font-size: 3.2rem; }
     .ilv-document.format-a6 .ilv-infinity-header { font-size: 0.55rem; }
-    .ilv-document.format-a6 .ilv-infinity-logo-img { max-height: 50px; }    .ilv-document.format-a6 .ilv-return-boxes { gap: 5px; margin-top: 5px; }
+    .ilv-document.format-a6 .ilv-infinity-logo-img { max-height: 44px; }
+    .ilv-document.format-a6 .ilv-infinity-eco { font-size: 0.85rem; margin-top: 5px; }
+    .ilv-document.format-a6 .ilv-return-boxes { gap: 5px; margin-top: 5px; }
     .ilv-document.format-a6 .ilv-return-box { border-radius: 6px; }
     .ilv-document.format-a6 .ilv-return-box-title { font-size: 0.5rem; padding: 3px 5px; }
     .ilv-document.format-a6 .ilv-return-box-content { min-height: 30px; font-size: 0.48rem; padding: 5px 6px; }
@@ -1049,20 +1057,20 @@
     }
 
     .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-infinity-box {
-      width: 85%;
+      width: 80%;
       margin: 0 auto;
-      padding: 6px 9px;
+      padding: 5px 8px;
       border-width: 2px !important;
       border-radius: 12px;
     }
 
     .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-infinity-price {
-      font-size: 2.8rem;
+      font-size: 2.65rem;
       letter-spacing: -1px;
     }
 
     .ilv-document.format-a6 .header-retour-client ~ .ilv-body .ilv-infinity-logo-img {
-      max-height: 29px;
+      max-height: 26px;
     }
 
     .ilv-document.format-a6 .header-retour-client ~ .ilv-body :is(
@@ -1097,8 +1105,14 @@
       margin: 0;
     }
 
+    @page ilv-a4-paysage {
+      size: A4 landscape;
+      margin: 0;
+    }
+
     @media print {
       body {
+        display: block !important;
         background: white !important;
         height: auto !important;
         overflow: visible !important;
@@ -1106,7 +1120,7 @@
         print-color-adjust: exact !important;
       }
       
-      header, .controls-panel, .preview-area {
+      header, .app-container {
         display: none !important;
       }
 
@@ -1116,6 +1130,7 @@
       }
 
       .print-page {
+        break-inside: avoid;
         page-break-after: always;
         break-after: page;
         display: flex;
@@ -1160,11 +1175,9 @@
         align-items: flex-start;
       }
 
-      /* Le grand prédécoupage Boulanger mesure 3 cases de 42 mm sur
-         5 cases de 42 mm : 126 x 210 mm. Il est donc plus étroit qu'un
-         A5 ISO (148 x 210 mm), tout en conservant exactement sa hauteur. */
+      /* Grand prédécoupé Boulanger : largeur ajustée de 5 mm. */
       #print-container.print-precut-a4 .print-page.print-format-a5 .ilv-document {
-        width: 126mm !important;
+        width: 131mm !important;
         height: 210mm !important;
       }
 
@@ -1178,6 +1191,19 @@
 
       #print-container.print-precut-a4 .print-page:is(.print-format-a5, .print-format-a6) .ilv-document {
         flex: none;
+        margin: 0 !important;
+      }
+
+      .print-page.print-a5-pair {
+        page: ilv-a4-paysage;
+        width: 297mm;
+        height: 210mm;
+        display: grid;
+        grid-template-columns: repeat(2, 148.5mm);
+        place-items: start;
+      }
+
+      .print-page.print-a5-pair .ilv-document {
         margin: 0 !important;
       }
     }
@@ -1251,8 +1277,11 @@
         <div class="form-group">
           <label for="print-precut-a4">
             <input type="checkbox" id="print-precut-a4" checked disabled>
-            Automatique — Grand 126 × 210 mm / A6 sur feuille A4, en haut à gauche
+            Automatique — Grand 131 × 210 mm / A6 sur feuille A4, en haut à gauche
           </label>
+        </div>
+        <div class="form-group">
+          <button class="btn-secondary" type="button" onclick="printAllTabs({ pairA5: true })">🖨️ Imprimer 2 A5 sur A4 paysage</button>
         </div>
         <div class="form-group">
           <label>Échelle d'Affichage (%)</label>
@@ -2102,16 +2131,19 @@
       }));
     }
 
-    async function printAllTabs() {
+    async function printAllTabs({ pairA5 = false } = {}) {
       saveToLocalStorage();
-      printContainer.innerHTML = '';
-      // Les formats Grand/A5 et A6 utilisent toujours la feuille prédécoupée
-      // Boulanger A4. Le réglage est automatique pour éviter qu'une case
-      // oubliée réactive accidentellement le véritable A5 ISO de 148 mm.
-      const precutMode = true;
-      printContainer.classList.add('print-precut-a4');
+      const printTabs = pairA5 ? tabs.filter(tab => tab.format === 'format-a5') : tabs;
+      if (!printTabs.length) {
+        window.alert('Passe au moins une fiche au format A5 pour utiliser l’impression sur A4 paysage.');
+        return;
+      }
 
-      tabs.forEach(tab => {
+      printContainer.replaceChildren();
+      printContainer.classList.toggle('print-precut-a4', !pairA5);
+      let sheet;
+
+      printTabs.forEach((tab, index) => {
         const oldP = tab.oldPriceVal || 0;
         let finalMainP = 0;
         if (tab.modeMain === 'price') finalMainP = tab.valMain;
@@ -2123,12 +2155,16 @@
         else if (tab.modeInf === 'pct') finalInfP = oldP * (1 - tab.valInf / 100);
         else if (tab.modeInf === 'eur') finalInfP = oldP - tab.valInf;
 
-        const pageEl = document.createElement('div');
-        pageEl.className = `print-page print-${tab.format || 'format-a4'}`;
-        pageEl.innerHTML = `
+        if (!pairA5 || index % 2 === 0) {
+          sheet = document.createElement('div');
+          sheet.className = pairA5 ? 'print-page print-a5-pair' : `print-page print-${tab.format || 'format-a4'}`;
+          printContainer.appendChild(sheet);
+        }
+        const headerScale = formatScale(tab.format) * (!pairA5 && tab.format === 'format-a5' ? 131 / 148 : 1);
+        sheet.insertAdjacentHTML('beforeend', `
           <div class="ilv-document ${tab.format}">
             <div class="ilv-header${tab.headerType === 'retour-client' ? ' header-retour-client' : ''}" style="height:${tab.headerHeight}%;">
-              <div class="ilv-header-title" style="font-size:${tab.headerFontSize * formatScale(tab.format) * (precutMode && tab.format === 'format-a5' ? 126 / 148 : 1)}rem;">${tab.header}</div>
+              <div class="ilv-header-title" style="font-size:${tab.headerFontSize * headerScale}rem;">${tab.header}</div>
               <div class="ilv-header-caption">Produit retourné dans les 15 jours suivant l'achat.</div>
             </div>
             ${badgesHtml(tab)}
@@ -2174,8 +2210,7 @@
               <div class="ilv-legal-footer">${tab.legal}</div>
             </div>
           </div>
-        `;
-        printContainer.appendChild(pageEl);
+        `);
       });
 
       await waitForPrintImages();
