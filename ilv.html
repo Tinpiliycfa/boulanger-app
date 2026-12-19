@@ -417,6 +417,14 @@
       background: #16a34a;
     }
 
+    .btn-print-current {
+      background: #1d4ed8;
+    }
+
+    .btn-print-current:hover {
+      background: #1e40af;
+    }
+
     .btn-print-landscape {
       background: #0f766e;
     }
@@ -1277,10 +1285,13 @@
           <p role="status" id="pending-work-status">Vérification de la sauvegarde…</p>
         </div>
       </details>
-      <button class="btn-print" type="button" onclick="printAllTabs()">
+      <button class="btn-print btn-print-current" type="button" onclick="printIlvs('current')">
+        <span>🖨️ Imprimer cette fiche</span>
+      </button>
+      <button class="btn-print" type="button" onclick="printIlvs()">
         <span>🖨️ Imprimer Tout</span>
       </button>
-      <button class="btn-print btn-print-landscape" type="button" onclick="printAllTabs({ pairA5: true })">
+      <button class="btn-print btn-print-landscape" type="button" onclick="printIlvs('pair-a5')">
         <span>🖨️ Imprimer 2 A5 sur A4 paysage</span>
       </button>
     </div>
@@ -1308,12 +1319,20 @@
       <div class="control-section">
         <h3>Format & Échelle</h3>
         <div class="form-group">
-          <label>Format d'Impression</label>
+          <label for="select-format">Format d'Impression</label>
           <select id="select-format" class="form-control">
             <option value="format-a4">A4 (210 x 297 mm)</option>
             <option value="format-a5">A5 (148 x 210 mm)</option>
             <option value="format-a6">A6 (105 x 148 mm)</option>
           </select>
+        </div>
+        <div class="form-group">
+          <small id="all-formats-label">Tout passer en</small>
+          <div class="btn-group" role="group" aria-labelledby="all-formats-label">
+            <button class="btn-secondary" type="button" data-all-format="format-a4">A4</button>
+            <button class="btn-secondary" type="button" data-all-format="format-a5">A5</button>
+            <button class="btn-secondary" type="button" data-all-format="format-a6">A6</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="print-precut-a4">
@@ -1663,6 +1682,7 @@
 
     let activeTabId = 1;
     let nextTabId = 2;
+    let printInProgress = false;
 
     const tabsListEl = document.getElementById('tabs-list');
     const addTabBtn = document.getElementById('add-tab-btn');
@@ -2173,14 +2193,35 @@
       }));
     }
 
-    async function printAllTabs({ pairA5 = false } = {}) {
+    async function printIlvs(mode = 'all') {
+      if (printInProgress) return;
       saveToLocalStorage();
-      const printTabs = pairA5 ? tabs.filter(tab => tab.format === 'format-a5') : tabs;
+      const pairA5 = mode === 'pair-a5';
+      let printTabs = tabs;
+      if (pairA5) {
+        printTabs = tabs.filter(tab => tab.format === 'format-a5');
+      } else if (mode === 'current') {
+        printTabs = tabs.filter(tab => tab.id === activeTabId);
+      }
       if (!printTabs.length) {
-        window.alert('Passe au moins une fiche au format A5 pour utiliser l’impression sur A4 paysage.');
+        if (pairA5) window.alert('Passe au moins une fiche au format A5 pour utiliser l’impression sur A4 paysage.');
         return;
       }
 
+      printInProgress = true;
+      try {
+        preparePrintSheets(printTabs, pairA5);
+        await waitForPrintImages();
+        await new Promise(resolve => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        });
+        window.print();
+      } finally {
+        printInProgress = false;
+      }
+    }
+
+    function preparePrintSheets(printTabs, pairA5) {
       printContainer.replaceChildren();
       const usePrecut = printPrecut.checked && !pairA5;
       printContainer.classList.toggle('print-precut-a4', usePrecut);
@@ -2255,16 +2296,6 @@
           </div>
         `);
       });
-
-      await waitForPrintImages();
-
-      // Deux cycles de rendu garantissent que les dimensions et les images
-      // sont bien prises en compte par l'aperçu avant impression.
-      await new Promise(resolve => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      });
-
-      window.print();
     }
 
     function saveProjectJSON() {
@@ -2341,14 +2372,25 @@
       });
     }
 
+    function applySelectedFormat() {
+      ilvDoc.className = `ilv-document ${selectFormat.value}`;
+      applyHeaderFontSize();
+      saveToLocalStorage();
+    }
+
+    function setAllTabFormats(format) {
+      selectFormat.value = format;
+      tabs.forEach(tab => { tab.format = format; });
+      applySelectedFormat();
+    }
+
     function setupEventListeners() {
       addTabBtn.addEventListener('click', (e) => addTab(e));
       printPrecut.addEventListener('change', saveToLocalStorage);
 
-      selectFormat.addEventListener('change', (e) => {
-        ilvDoc.className = `ilv-document ${e.target.value}`;
-        applyHeaderFontSize();
-        saveToLocalStorage();
+      selectFormat.addEventListener('change', applySelectedFormat);
+      document.querySelectorAll('[data-all-format]').forEach(button => {
+        button.addEventListener('click', () => setAllTabFormats(button.dataset.allFormat));
       });
 
       selectHeaderType.addEventListener('change', () => {
