@@ -511,6 +511,33 @@
       color: #475569;
     }
 
+    .return-presets {
+      display: grid;
+      gap: 4px;
+      border: 0;
+      margin-top: 6px;
+    }
+
+    .return-presets legend {
+      color: #475569;
+      font-size: 0.76rem;
+      margin-bottom: 5px;
+    }
+
+    .return-presets label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      padding: 5px 8px;
+      background: #f1f5f9;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .return-presets input { accent-color: #0f766e; }
+    .return-presets label:has(:checked) { background: #ccfbf1; color: #115e59; }
+
     .form-control {
       width: 100%;
       padding: 8px 10px;
@@ -1006,6 +1033,10 @@
       overflow-wrap: anywhere;
     }
 
+    .ilv-return-comments .ilv-return-box-content {
+      white-space: pre-line;
+    }
+
     .ilv-return-warranty .ilv-return-box-content {
       display: flex;
       align-items: center;
@@ -1402,7 +1433,16 @@
         <h3>Retour client</h3>
         <div class="form-group">
           <label for="ctrl-return-comments">Commentaires</label>
-          <textarea id="ctrl-return-comments" class="form-control" placeholder="Ex. : Problème largeur"></textarea>
+          <textarea id="ctrl-return-comments" class="form-control" rows="3" placeholder="Ex. : Problème largeur"></textarea>
+          <fieldset class="return-presets" id="return-presets">
+            <legend>Commentaires rapides · plusieurs choix possibles</legend>
+            <label><input type="checkbox" value="Emballage abîmé">Emballage abîmé</label>
+            <label><input type="checkbox" value="Accessoires manquants">Accessoires manquants</label>
+            <label><input type="checkbox" value="Rayure sur le côté droit">Rayure sur le côté droit</label>
+            <label><input type="checkbox" value="Rayure sur le côté gauche">Rayure sur le côté gauche</label>
+            <label><input type="checkbox" value="Rayure sur le haut">Rayure sur le haut</label>
+            <label><input type="checkbox" value="Rayure sur l'arrière">Rayure sur l'arrière</label>
+          </fieldset>
         </div>
         <div class="form-group">
           <label for="ctrl-return-warranty">Garantie</label>
@@ -1750,6 +1790,7 @@
     const ctrlLegal = document.getElementById('ctrl-legal');
     const returnClientControls = document.getElementById('return-client-controls');
     const ctrlReturnComments = document.getElementById('ctrl-return-comments');
+    const returnPresets = document.querySelectorAll('#return-presets input');
     const ctrlReturnWarranty = document.getElementById('ctrl-return-warranty');
 
     const dispHeaderBox = document.getElementById('disp-header-box');
@@ -2069,13 +2110,31 @@
       tab.ecoMed = dispEcoMed.innerText;
       tab.infHeader = dispInfHeader.innerText;
       tab.infEco = dispInfEco.innerText;
-      tab.returnComments = dispReturnComments.innerText;
+      tab.returnComments = ctrlReturnComments.value;
       tab.returnWarranty = dispReturnWarranty.innerText;
       tab.legal = dispLegal.innerText;
       tab.imgSrc = dispImg.src;
       tab.zoom = parseInt(imgZoom.value);
       tab.posX = parseInt(imgX.value);
       tab.posY = parseInt(imgY.value);
+    }
+
+    function syncReturnPresets() {
+      const lines = new Set(ctrlReturnComments.value.split('\n').map(line => line.trim()));
+      returnPresets.forEach(box => { box.checked = lines.has(box.value); });
+    }
+
+    function toggleReturnComment(box) {
+      const lines = ctrlReturnComments.value.split('\n');
+      const index = lines.findIndex(line => line.trim() === box.value);
+      if (box.checked && index < 0) {
+        if (lines.at(-1) === '') lines.pop();
+        lines.push(box.value);
+      } else if (!box.checked && index >= 0) {
+        lines.splice(index, 1);
+      }
+      ctrlReturnComments.value = lines.join('\n');
+      ctrlReturnComments.dispatchEvent(new Event('input'));
     }
 
     function applyReturnClientMode() {
@@ -2123,6 +2182,7 @@
       ctrlEcoMed.value = ecoText(tab.ecoMed);      ctrlInfHeader.value = tab.infHeader || '';
       ctrlInfEco.value = ecoText(tab.infEco);
       ctrlReturnComments.value = tab.returnComments || '';
+      syncReturnPresets();
       ctrlReturnWarranty.value = tab.returnWarranty !== undefined ? tab.returnWarranty : '2 ans*';
       ctrlLegal.value = tab.legal || defaultLegalText;
 
@@ -2301,7 +2361,7 @@
               <div class="ilv-return-boxes">
                 <div class="ilv-return-box ilv-return-comments">
                   <div class="ilv-return-box-title">Commentaires</div>
-                  <div class="ilv-return-box-content">${tab.returnComments || ''}</div>
+                  <div class="ilv-return-box-content">${String(tab.returnComments || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</div>
                 </div>
                 <div class="ilv-return-box ilv-return-warranty">
                   <div class="ilv-return-box-title">Garantie</div>
@@ -2488,13 +2548,19 @@
       ctrlEcoMed.addEventListener('input', () => { dispEcoMed.innerText = ctrlEcoMed.value; saveToLocalStorage(); });
       ctrlInfHeader.addEventListener('input', () => { dispInfHeader.innerText = ctrlInfHeader.value; saveToLocalStorage(); });
       ctrlInfEco.addEventListener('input', () => { dispInfEco.innerText = ctrlInfEco.value; saveToLocalStorage(); });
-      ctrlReturnComments.addEventListener('input', () => { dispReturnComments.innerText = ctrlReturnComments.value; saveToLocalStorage(); });
+      returnPresets.forEach(box => box.addEventListener('change', () => toggleReturnComment(box)));
+      ctrlReturnComments.addEventListener('input', () => {
+        dispReturnComments.innerText = ctrlReturnComments.value;
+        syncReturnPresets();
+        saveToLocalStorage();
+      });
       ctrlReturnWarranty.addEventListener('input', () => { dispReturnWarranty.innerText = ctrlReturnWarranty.value; saveToLocalStorage(); });
       ctrlLegal.addEventListener('input', () => { dispLegal.innerText = ctrlLegal.value; saveToLocalStorage(); });
       inputHeader.addEventListener('input', (e) => { dispHeader.innerText = e.target.value; saveToLocalStorage(); });
 
       dispReturnComments.addEventListener('input', () => {
         ctrlReturnComments.value = dispReturnComments.innerText;
+        syncReturnPresets();
         saveToLocalStorage();
       });
       dispReturnWarranty.addEventListener('input', () => {
