@@ -1398,58 +1398,6 @@
         </div>
       </div>
 
-      <!-- Ajustements de l'en-tête (Par défaut 27% / 6.6rem) -->
-      <div class="control-section">
-        <h3>En-tête de la fiche</h3>
-        <div class="form-group">
-          <label for="select-header-type">Type d'en-tête</label>
-          <select id="select-header-type" class="form-control">
-            <option value="bon-plan">Bon Plan (orange)</option>
-            <option value="retour-client">Retour client (vert / bleu)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Texte En-tête</label>
-          <input type="text" id="input-header" class="form-control" value="Bons plans">
-        </div>
-        <div class="form-group">
-          <label>Hauteur En-tête (%)</label>
-          <div class="range-group">
-            <input type="range" id="header-height" min="10" max="35" value="27">
-            <span class="range-value" id="val-header-height">27%</span>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Taille Texte (rem)</label>
-          <div class="range-group">
-            <input type="range" id="header-font-size" min="3" max="9" step="0.2" value="6.6">
-            <span class="range-value" id="val-header-font">6.6rem</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Champs affichés uniquement pour une fiche Retour client -->
-      <div class="control-section" id="return-client-controls" style="display:none;">
-        <h3>Retour client</h3>
-        <div class="form-group">
-          <label for="ctrl-return-comments">Commentaires</label>
-          <textarea id="ctrl-return-comments" class="form-control" rows="3" placeholder="Ex. : Problème largeur"></textarea>
-          <fieldset class="return-presets" id="return-presets">
-            <legend>Commentaires rapides · plusieurs choix possibles</legend>
-            <label><input type="checkbox" value="Emballage abîmé">Emballage abîmé</label>
-            <label><input type="checkbox" value="Accessoires manquants">Accessoires manquants</label>
-            <label><input type="checkbox" value="Rayure sur le côté droit">Rayure sur le côté droit</label>
-            <label><input type="checkbox" value="Rayure sur le côté gauche">Rayure sur le côté gauche</label>
-            <label><input type="checkbox" value="Rayure sur le haut">Rayure sur le haut</label>
-            <label><input type="checkbox" value="Rayure sur l'arrière">Rayure sur l'arrière</label>
-          </fieldset>
-        </div>
-        <div class="form-group">
-          <label for="ctrl-return-warranty">Garantie</label>
-          <input type="text" id="ctrl-return-warranty" class="form-control" value="2 ans*">
-        </div>
-      </div>
-
       <!-- Informations Produit & Remises -->
       <div class="control-section">
         <h3>Prix & Remises</h3>
@@ -1508,6 +1456,59 @@
           </div>
         </div>
       </div>
+
+      <!-- Ajustements de l'en-tête (Par défaut 27% / 6.6rem) -->
+      <div class="control-section">
+        <h3>En-tête de la fiche</h3>
+        <div class="form-group">
+          <label for="select-header-type">Type d'en-tête</label>
+          <select id="select-header-type" class="form-control">
+            <option value="bon-plan">Bon Plan (orange)</option>
+            <option value="retour-client">Retour client (vert / bleu)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Texte En-tête</label>
+          <input type="text" id="input-header" class="form-control" value="Bons plans">
+        </div>
+        <div class="form-group">
+          <label>Hauteur En-tête (%)</label>
+          <div class="range-group">
+            <input type="range" id="header-height" min="10" max="35" value="27">
+            <span class="range-value" id="val-header-height">27%</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Taille Texte (rem)</label>
+          <div class="range-group">
+            <input type="range" id="header-font-size" min="3" max="9" step="0.2" value="6.6">
+            <span class="range-value" id="val-header-font">6.6rem</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Champs affichés uniquement pour une fiche Retour client -->
+      <div class="control-section" id="return-client-controls" style="display:none;">
+        <h3>Retour client</h3>
+        <div class="form-group">
+          <label for="ctrl-return-comments">Commentaires</label>
+          <textarea id="ctrl-return-comments" class="form-control" rows="3" placeholder="Ex. : Problème largeur"></textarea>
+          <fieldset class="return-presets" id="return-presets">
+            <legend>Commentaires rapides · plusieurs choix possibles</legend>
+            <label><input type="checkbox" value="Emballage abîmé">Emballage abîmé</label>
+            <label><input type="checkbox" value="Accessoires manquants">Accessoires manquants</label>
+            <label><input type="checkbox" value="Rayures sur le côté droit">Rayures sur le côté droit</label>
+            <label><input type="checkbox" value="Rayures sur le côté gauche">Rayures sur le côté gauche</label>
+            <label><input type="checkbox" value="Rayures sur le haut">Rayures sur le haut</label>
+            <label><input type="checkbox" value="Rayures sur l'arrière">Rayures sur l'arrière</label>
+          </fieldset>
+        </div>
+        <div class="form-group">
+          <label for="ctrl-return-warranty">Garantie</label>
+          <input type="text" id="ctrl-return-warranty" class="form-control" value="2 ans*">
+        </div>
+      </div>
+
 
       <!-- Club Infinity & Calculateur -->
       <div class="control-section">
@@ -2119,14 +2120,19 @@
       tab.posY = parseInt(imgY.value);
     }
 
+    // Reconnaître aussi les anciens raccourcis sans modifier le texte enregistré.
+    function returnPresetKey(line) {
+      return line.trim().replace(/^Rayure sur /, 'Rayures sur ').replaceAll('’', "'");
+    }
+
     function syncReturnPresets() {
-      const lines = new Set(ctrlReturnComments.value.split('\n').map(line => line.trim()));
+      const lines = new Set(ctrlReturnComments.value.split('\n').map(returnPresetKey));
       returnPresets.forEach(box => { box.checked = lines.has(box.value); });
     }
 
     function toggleReturnComment(box) {
       const lines = ctrlReturnComments.value.split('\n');
-      const index = lines.findIndex(line => line.trim() === box.value);
+      const index = lines.findIndex(line => returnPresetKey(line) === box.value);
       if (box.checked && index < 0) {
         if (lines.at(-1) === '') lines.pop();
         lines.push(box.value);
