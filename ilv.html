@@ -1387,7 +1387,7 @@
             <input type="checkbox" id="print-precut-a4" aria-describedby="print-precut-help" checked>
             Papier prédécoupé Boulanger
           </label>
-          <small id="print-precut-help">A5 Boulanger 150 × 210 mm ou A6 en haut à gauche d’une feuille A4.</small>
+          <small id="print-precut-help">Imprimer cette fiche : A5 à gauche d’un A4 paysage (même format que 2 A5) ; A6 en haut à gauche d’un A4 portrait. Imprimer Tout conserve son placement habituel.</small>
         </div>
         <div class="form-group">
           <label>Échelle d'Affichage (%)</label>
@@ -2293,7 +2293,12 @@
 
       printInProgress = true;
       try {
-        preparePrintSheets(printTabs, pairA5);
+        // En A5 prédécoupé, la fiche seule reprend exactement la première
+        // case du mode 2 A5 : même A4 paysage, mêmes dimensions et marges.
+        // On conserve uniquement l'onglet actif, donc la case droite reste vide.
+        const singlePrecutA5 = mode === 'current' && printPrecut.checked
+          && printTabs[0].format === 'format-a5';
+        preparePrintSheets(printTabs, pairA5 || singlePrecutA5);
         await waitForPrintImages();
         await new Promise(resolve => {
           requestAnimationFrame(() => requestAnimationFrame(resolve));
